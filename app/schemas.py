@@ -55,3 +55,79 @@ class AlertIn(BaseModel):
         if value is not None and value.lower() not in ("remote", "hybrid", "onsite"):
             raise ValueError("remote_type must be remote, hybrid or onsite")
         return value.lower() if value else value
+
+
+class PostingOut(BaseModel):
+    id: int
+    title: str
+    company: str
+    location: str
+    remote_type: str
+    seniority: str
+    salary_min: int | None
+    salary_max: int | None
+    salary_currency: str | None
+    description: str
+    url: str | None
+    sources: list[str]
+    skills: list[str]
+    seen_count: int
+    first_seen: str
+    last_seen: str
+
+
+class RecordError(BaseModel):
+    index: int
+    error: str
+
+
+class IngestReport(BaseModel):
+    run_id: int
+    source: str
+    received: int
+    inserted: int
+    duplicates: int
+    rejected: int
+    errors: list[RecordError] = []
+    posting_ids: list[int] = []
+
+
+class SearchResponse(BaseModel):
+    total: int
+    limit: int
+    offset: int
+    items: list[PostingOut]
+
+
+class PipelineRunOut(BaseModel):
+    id: int
+    source: str
+    started_at: str
+    finished_at: str | None
+    received: int
+    inserted: int
+    duplicates: int
+    rejected: int
+
+
+class PipelineEventOut(BaseModel):
+    id: int
+    run_id: int | None
+    event_type: str
+    message: str
+    created_at: str
+
+
+class AlertOut(BaseModel):
+    id: int
+    name: str
+    keywords: list[str]
+    skills: list[str]
+    location: str | None
+    remote_type: str | None
+    created_at: str
+
+
+class AlertMatchOut(PostingOut):
+    match_id: int
+    matched_at: str
