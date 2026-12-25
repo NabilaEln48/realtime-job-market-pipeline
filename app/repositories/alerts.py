@@ -1,5 +1,7 @@
 """Saved-search alerts and the matches recorded against them."""
 
+from __future__ import annotations
+
 import json
 import sqlite3
 
