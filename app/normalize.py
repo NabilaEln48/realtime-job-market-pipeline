@@ -100,3 +100,85 @@ def parse_salary(text: str | None) -> SalaryRange:
     if len(annualized) == 1:
         return SalaryRange(annualized[0], annualized[0], currency)
     return SalaryRange(annualized[0], annualized[1], currency)
+
+
+REMOTE_TYPES = ("remote", "hybrid", "onsite")
+
+_HYBRID = re.compile(r"\bhybrid\b", re.IGNORECASE)
+_REMOTE = re.compile(r"\b(remote|work from home|wfh|fully distributed)\b", re.IGNORECASE)
+_ONSITE = re.compile(r"\b(on-?site|in-?office|in person)\b", re.IGNORECASE)
+
+
+def detect_remote_type(*texts: str | None, explicit: str | None = None) -> str:
+    """Detect remote/hybrid/onsite; an explicit valid value wins.
+
+    Hybrid is checked before remote because hybrid postings often say
+    'remote 2 days a week'. Defaults to onsite when nothing is stated.
+    """
+    if explicit and explicit.strip().lower() in REMOTE_TYPES:
+        return explicit.strip().lower()
+    blob = " ".join(t for t in texts if t)
+    if _HYBRID.search(blob):
+        return "hybrid"
+    if _REMOTE.search(blob):
+        return "remote"
+    if _ONSITE.search(blob):
+        return "onsite"
+    return "onsite"
+
+
+SENIORITIES = ("junior", "mid", "senior", "staff", "lead")
+
+_SENIORITY_PATTERNS = [
+    ("staff", re.compile(r"\b(staff|principal|distinguished)\b", re.IGNORECASE)),
+    ("lead", re.compile(r"\b(lead|tech lead|team lead|manager|head of)\b", re.IGNORECASE)),
+    ("senior", re.compile(r"\b(senior|sr\.?|snr\.?)\b", re.IGNORECASE)),
+    ("junior", re.compile(r"\b(junior|jr\.?|entry[- ]level|associate|intern|graduate)\b", re.IGNORECASE)),
+]
+
+
+def detect_seniority(title: str) -> str:
+    """Infer seniority from the title; unmarked titles are mid-level."""
+    for level, pattern in _SENIORITY_PATTERNS:
+        if pattern.search(title or ""):
+            return level
+    return "mid"
+
+
+def _alias_pattern(alias: str) -> re.Pattern:
+    # Lookarounds instead of \b so aliases like 'c++' and 'node.js' match.
+    return re.compile(rf"(?<![a-z0-9]){re.escape(alias)}(?![a-z0-9])", re.IGNORECASE)
+
+
+_SKILL_PATTERNS = {
+    canonical: [_alias_pattern(alias) for alias in aliases]
+    for canonical, aliases in SKILL_TAXONOMY.items()
+}
+
+
+def extract_skills(*texts: str | None) -> list[str]:
+    """Canonical skills mentioned in title+description, sorted."""
+    blob = " ".join(t for t in texts if t)
+    if not blob:
+        return []
+    return sorted(
+        canonical
+        for canonical, patterns in _SKILL_PATTERNS.items()
+        if any(p.search(blob) for p in patterns)
+    )
+
+
+def fingerprint(company: str, title: str, location: str) -> str:
+    """Dedupe key: same employer + role + place = same posting.
+
+    Built from cleaned, lowercased fields so 'Acme Inc.' / 'ACME' and
+    'Toronto, ON' / 'toronto, on' collide as they should.
+    """
+    key = "|".join(
+        [
+            clean_company(company).lower(),
+            clean_title(title).lower(),
+            clean_location(location).lower(),
+        ]
+    )
+    return hashlib.sha256(key.encode("utf-8")).hexdigest()
