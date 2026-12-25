@@ -1,0 +1,12 @@
+services:
+  api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      JOB_MARKET_DB: /data/job_market.db
+    volumes:
+      - job-market-data:/data
+
+volumes:
+  job-market-data:
